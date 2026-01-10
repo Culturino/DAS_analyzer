@@ -22,3 +22,19 @@ def fft_image(data, dt=0.0016, vmin=None, vmax=None):
     plt.show()
     
     return freqs, magnitude
+
+def preprocess_signal(data, threshold_val, blur_size):
+    blurred = cv2.GaussianBlur(data, blur_size, 0)
+    binarized = (blurred > threshold_val * 1e-7).astype(np.float32)
+    resized = cv2.resize(binarized, None, fx=10, fy=0.01).astype(np.uint8)
+    return resized
+
+def apply_morphology(data, open_size, close_size, dilate_size):
+    open_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, open_size)
+    close_kernel = np.ones(close_size)
+    dilate_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, dilate_size)
+
+    closed = cv2.morphologyEx(data, cv2.MORPH_CLOSE, open_kernel)
+    opened = cv2.morphologyEx(closed, cv2.MORPH_OPEN, close_kernel)
+    dilated = cv2.dilate(opened, dilate_kernel)
+    return dilated
