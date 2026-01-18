@@ -1,6 +1,8 @@
 import numpy as np
 import cv2
 import matplotlib.pyplot as plt
+from skimage.morphology import skeletonize
+from skimage.measure import LineModelND, ransac, label, regionprops
 
 def fft_image(data, dt=0.0016, vmin=None, vmax=None):
     time_steps, channels = data.shape
@@ -38,3 +40,33 @@ def apply_morphology(data, open_size, close_size, dilate_size):
     opened = cv2.morphologyEx(closed, cv2.MORPH_OPEN, close_kernel)
     dilated = cv2.dilate(opened, dilate_kernel)
     return dilated
+
+def extract_individual_blobs(mask, min_area=700):
+    labeled = label(mask)
+    regions = regionprops(labeled)
+    blobs = []
+    
+    for r in regions:
+        if r.area >= min_area:
+            blob = np.zeros_like(mask, np.uint8)
+            ys, xs = r.coords[:,0], r.coords[:,1]
+            blob[ys, xs] = 1
+            blobs.append(blob)
+    return blobs
+
+def extract_edges(blob):
+    skel = skeletonize(blob > 0).astype(np.uint8)
+    edge_raw = cv2.Laplacian(skel, ddepth=cv2.CV_16S, ksize=3)
+    y, x = np.nonzero(edge_raw)
+    return np.column_stack([x, y])
+
+def ransac_single_blob(edge_points):
+    if len(edge_points) < 2:
+        return None, None
+        
+    model, inliers = ransac(edge_points, LineModelND, min_samples=2, residual_threshold=3, max_trials=500)
+
+    if inliers.sum() < 50:
+        return None, None
+        
+    return model.params, inliers
