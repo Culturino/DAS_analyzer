@@ -19,15 +19,28 @@ def fft_image(data, dt=0.0016, vmin=None, vmax=None):
     plt.colorbar(label="FFT magnitude")
     plt.xlabel("Frequency")
     plt.ylabel("Channel")
-    plt.title("FFT Magnitude per Channel")
     plt.tight_layout()
     plt.show()
     
     return freqs, magnitude
 
-def preprocess_signal(data, threshold_val, blur_size):
-    blurred = cv2.GaussianBlur(data, blur_size, 0)
-    binarized = (blurred > threshold_val * 1e-7).astype(np.float32)
+def preprocess_signal(data, blur_size):
+    data_centered = data - np.median(data, axis=0, keepdims=True)
+    data_abs = np.abs(data_centered)
+    
+    norm_data = cv2.normalize(data_abs, None, 0, 255, cv2.NORM_MINMAX)
+    norm_data = np.uint8(norm_data)
+
+    data_smooth = cv2.medianBlur(norm_data, 3)
+    blurred = cv2.GaussianBlur(data_smooth, blur_size, 0)
+    
+    binarized = cv2.adaptiveThreshold(
+        blurred, 255, 
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
+        cv2.THRESH_BINARY, 
+        31, 2
+    )
+    
     resized = cv2.resize(binarized, None, fx=10, fy=0.01).astype(np.uint8)
     return resized
 
