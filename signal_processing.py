@@ -3,6 +3,7 @@ import cv2
 import matplotlib.pyplot as plt
 from skimage.morphology import skeletonize
 from skimage.measure import LineModelND, ransac, label, regionprops
+from skimage.filters import frangi
 
 def fft_image(data, dt=0.0016, vmin=None, vmax=None):
     time_steps, channels = data.shape
@@ -44,15 +45,22 @@ def preprocess_signal(data, blur_size):
     resized = cv2.resize(binarized, None, fx=10, fy=0.01).astype(np.uint8)
     return resized
 
-def apply_morphology(data, open_size, close_size, dilate_size):
-    open_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, open_size)
-    close_kernel = np.ones(close_size)
-    dilate_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, dilate_size)
+def apply_morphology(data, kernel_size):
+    diag_kernel = np.eye(kernel_size, dtype=np.uint8)
+    opp_diag_kernel = np.fliplr(diag_kernel)
 
-    closed = cv2.morphologyEx(data, cv2.MORPH_CLOSE, open_kernel)
-    opened = cv2.morphologyEx(closed, cv2.MORPH_OPEN, close_kernel)
-    dilated = cv2.dilate(opened, dilate_kernel)
-    return dilated
+    closed_1 = cv2.morphologyEx(data, cv2.MORPH_CLOSE, diag_kernel)
+    closed_2 = cv2.morphologyEx(closed_1, cv2.MORPH_CLOSE, opp_diag_kernel)
+    
+    opened = cv2.morphologyEx(closed_2, cv2.MORPH_OPEN, np.ones((3,3), np.uint8))
+    
+    return opened
+
+def extract_vehicle_ridges(image):
+    float_img = image.astype(np.float32) / 255.0
+    ridges = frangi(float_img, sigmas=range(1, 5, 1), black_ridges=False)
+    ridge_mask = (ridges > 0.001).astype(np.uint8) * 255
+    return ridge_mask
 
 def extract_individual_blobs(mask, min_area=700):
     labeled = label(mask)
