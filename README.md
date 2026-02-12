@@ -12,12 +12,12 @@ When a car drives past the sensor, it leaves a diagonal "streak" of noise in the
 ## How it works
 * **Loading the Data:** I used `pandas` to stitch together the raw `.npy` files and `matplotlib` to plot the initial time-space heatmaps.
 * **Frequency Analysis:** I ran a Fast Fourier Transform (FFT) on the data to check out the frequency distribution across the different channels. 
-* **Computer Vision Cleanup:** The trick here was treating the time-space data like a standard 2D image. By running a Gaussian blur and some OpenCV morphological filters (Closing, Opening, and Dilation), I managed to stitch the fragmented car signals back together while wiping out most of the background noise.
-* **Finding the Vehicles:** Once the image was actually readable, I used `skimage` to pull out the distinct blobs (which are the vehicles). After that, I skeletonized those blobs and passed them through a RANSAC algorithm to fit a line to them—which ultimately gives us the vehicle's trajectory.
+* **Computer Vision Cleanup:** The trick here was treating the time-space data like a standard 2D image. I stripped out the stationary background noise (baseline removal) and used OpenCV's adaptive thresholding to handle lighting/noise variations across the sensor. 
+* **Directional Morphology:** Because cars move diagonally across time and space, I built custom diagonal kernels instead of using standard rectangles. Running Morphological Closing with these kernels perfectly stitched the fragmented car signals back together.
+* **Finding the Vehicles:** To make the isolation perfect, I ran a Frangi vesselness filter (normally used in medical imaging to find veins) to highlight the continuous vehicle paths. Finally, I used `skimage` to pull out the distinct blobs, skeletonized them, and passed them through a RANSAC algorithm to fit a line to them—which gives us the vehicle's trajectory.
 
 ## Setup
 **Dependencies:**
 ```bash
 pip install numpy pandas matplotlib opencv-python scikit-image
 ```
-
